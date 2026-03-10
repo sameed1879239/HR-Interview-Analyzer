@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+python-multipart
+groq
+python-jose[cryptography]
+passlib[bcrypt]
+sqlalchemy
+openai-whisper
+librosa
+opencv-python
+mediapipe
+aiofiles
+numpy
+python-dotenv
+google-auth
