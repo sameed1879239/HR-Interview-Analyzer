@@ -9,6 +9,7 @@ from app.services.groq_service import analyze_grammar, score_relevance, generate
 from app.utils.file_utils import save_uploaded_file
 import json
 import numpy as np
+import asyncio
 
 router = APIRouter(prefix="/interview", tags=["Interview"])
 
@@ -42,8 +43,8 @@ async def analyze_interview(
         # 1. Save uploaded audio
         audio_path = await save_uploaded_file(audio)
 
-        # 2. Transcribe with Whisper
-        transcription = transcribe_audio(audio_path)
+        # 2. Transcribe with Whisper (Now Async & Fast via Groq)
+        transcription = await transcribe_audio(audio_path)
         transcript = transcription["transcript"]
 
         # 3. Extract audio metrics
@@ -59,9 +60,11 @@ async def analyze_interview(
             0.5 * metric_scores["pronunciation_score"] + 0.5 * pronunciation_from_whisper, 1
         )
 
-        # 5. Groq-based scores
-        grammar_result = analyze_grammar(transcript)
-        relevance_result = score_relevance(transcript, topic, topic_description)
+        # 5. Groq-based scores (Run Concurrently)
+        grammar_result, relevance_result = await asyncio.gather(
+            analyze_grammar(transcript),
+            score_relevance(transcript, topic, topic_description)
+        )
 
         # 6. Parse posture timeline
         try:
@@ -90,7 +93,7 @@ async def analyze_interview(
         all_scores["overall_score"] = calculate_overall(all_scores)
 
         # 8. Generate feedback
-        feedback = generate_feedback(all_scores, transcript)
+        feedback = await generate_feedback(all_scores, transcript)
 
         # 9. Save to DB
         session = InterviewSession(

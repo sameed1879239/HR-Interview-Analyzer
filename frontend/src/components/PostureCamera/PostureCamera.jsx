@@ -136,6 +136,16 @@ const PostureCamera = forwardRef(function PostureCamera({ onPostureUpdate }, ref
 
         async function init() {
             try {
+                // 1. Get Camera immediately so user sees themselves
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+                if (!active) return;
+
+                if (videoRef.current) {
+                    videoRef.current.srcObject = stream;
+                    await videoRef.current.play();
+                }
+
+                // 2. Load heavy TensorFlow model in background
                 await tf.ready();
                 const detector = await poseDetection.createDetector(
                     poseDetection.SupportedModels.MoveNet,
@@ -143,12 +153,9 @@ const PostureCamera = forwardRef(function PostureCamera({ onPostureUpdate }, ref
                 );
                 detectorRef.current = detector;
 
-                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
-                if (!active) return;
-                videoRef.current.srcObject = stream;
-                await videoRef.current.play();
                 if (active) setModelReady(true);
 
+                // Start processing loop
                 detect();
             } catch (e) {
                 console.error("Posture init error:", e);

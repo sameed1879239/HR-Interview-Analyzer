@@ -1,14 +1,14 @@
-from groq import Groq
+from groq import AsyncGroq
 from app.config import GROQ_API_KEY
 import json
 import re
 
-client = Groq(api_key=GROQ_API_KEY)
+client = AsyncGroq(api_key=GROQ_API_KEY)
 
 
-def _call_groq(prompt: str, model: str = "llama-3.3-70b-versatile") -> str:
-    """Helper to call Groq and return the text response."""
-    response = client.chat.completions.create(
+async def _call_groq(prompt: str, model: str = "llama-3.3-70b-versatile") -> str:
+    """Helper to call Groq and return the text response asynchronously."""
+    response = await client.chat.completions.create(
         model=model,
         messages=[{"role": "user", "content": prompt}],
         temperature=0.3,
@@ -23,7 +23,7 @@ def _strip_fences(text: str) -> str:
     return text.strip()
 
 
-def analyze_grammar(transcript: str) -> dict:
+async def analyze_grammar(transcript: str) -> dict:
     """Returns {grammar_score: int, reason: str, issues: [str]}"""
     if not transcript or len(transcript.split()) < 3:
         return {"grammar_score": 50, "reason": "Transcript too short to evaluate.", "issues": []}
@@ -45,7 +45,7 @@ Interview Response:
 {transcript}"""
 
     try:
-        raw = _call_groq(prompt)
+        raw = await _call_groq(prompt)
         return json.loads(_strip_fences(raw))
     except Exception as e:
         print("Grammar Groq error:", e)
@@ -55,7 +55,7 @@ Interview Response:
         return {"grammar_score": base, "reason": "Evaluated based on response structure.", "issues": []}
 
 
-def score_relevance(transcript: str, topic: str, topic_description: str) -> dict:
+async def score_relevance(transcript: str, topic: str, topic_description: str) -> dict:
     """Returns {relevance_score: int, reason: str}"""
     if not transcript or len(transcript.split()) < 5:
         return {"relevance_score": 0, "reason": "No substantive response detected."}
@@ -82,14 +82,14 @@ Return ONLY valid JSON (no markdown):
 }}"""
 
     try:
-        raw = _call_groq(prompt)
+        raw = await _call_groq(prompt)
         return json.loads(_strip_fences(raw))
     except Exception as e:
         print("Relevance Groq error:", e)
         return {"relevance_score": 60, "reason": "Response was broadly related to the topic."}
 
 
-def generate_feedback(scores: dict, transcript: str) -> dict:
+async def generate_feedback(scores: dict, transcript: str) -> dict:
     """Returns {mistakes: [str], improvements: [str]}"""
     prompt = f"""You are a professional HR interview coach. Based on these AI-analyzed scores, provide constructive feedback.
 
@@ -115,7 +115,7 @@ Return ONLY valid JSON:
 }}"""
 
     try:
-        raw = _call_groq(prompt)
+        raw = await _call_groq(prompt)
         return json.loads(_strip_fences(raw))
     except Exception as e:
         print("Feedback Groq error:", e)

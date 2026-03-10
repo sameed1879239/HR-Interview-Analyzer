@@ -1,36 +1,37 @@
-import whisper
-import numpy as np
+import os
+from groq import AsyncGroq
+from app.config import GROQ_API_KEY
 
-_model = None
+_client = None
 
-def _get_model():
-    global _model
-    if _model is None:
-        _model = whisper.load_model("small")
-    return _model
+def _get_client():
+    global _client
+    if _client is None:
+        _client = AsyncGroq(api_key=GROQ_API_KEY)
+    return _client
 
-
-def transcribe_audio(audio_path: str) -> dict:
+async def transcribe_audio(audio_path: str) -> dict:
     """
-    Transcribe audio and return transcript text plus word-level data
-    for pronunciation scoring.
+    Transcribe audio using Groq API for massive speed improvements.
     """
-    model = _get_model()
-    result = model.transcribe(audio_path, word_timestamps=True, language="en")
-
-    transcript = result["text"].strip()
-
-    # Extract word confidences if available
-    word_confidences = []
-    for segment in result.get("segments", []):
-        for word_info in segment.get("words", []):
-            prob = word_info.get("probability", None)
-            if prob is not None:
-                word_confidences.append(float(prob))
-
-    avg_confidence = float(np.mean(word_confidences)) if word_confidences else 0.75
-
-    return {
-        "transcript": transcript,
-        "avg_word_confidence": avg_confidence,
-    }
+    client = _get_client()
+    
+    try:
+        with open(audio_path, "rb") as file:
+            transcription = await client.audio.transcriptions.create(
+                file=(os.path.basename(audio_path), file.read()),
+                model="whisper-large-v3-turbo",
+                language="en"
+            )
+            
+        return {
+            "transcript": transcription.text.strip(),
+            "avg_word_confidence": 0.85, # Groq doesn't provide word-level confidence yet, so we assume a baseline
+        }
+    except Exception as e:
+        print(f"Groq Transcription Error: {e}")
+        # Fallback if API fails
+        return {
+            "transcript": "Transcription could not be completed due to an error.",
+            "avg_word_confidence": 0.0,
+        }
